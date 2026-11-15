@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>espAutoMation · Relay dashboard</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/dashboard.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><strong><span class="logo" aria-hidden="true">&#9889;</span> espAutoMation</strong><span id="connection">Hub locked</span></div></header>
+<main>
+<div class="heading"><div><h1>Relay dashboard</h1><p>Control fans and lights on your local Wi-Fi network.</p></div><button id="lock" type="button" hidden>Lock dashboard</button></div>
+<form id="unlock"><h2>Connect to the hub</h2><label for="key">Hub key</label><div class="inputs"><input id="key" type="password" required autocomplete="current-password"><button class="primary">Connect</button></div></form>
+<p id="notice" role="status"></p>
+<section id="devices" aria-label="Connected boards"></section>
+<template id="board"><article><div class="board-head"><h2></h2><span class="presence"></span></div><div class="relays"></div></article></template>
+</main>
+</body>
+</html>
