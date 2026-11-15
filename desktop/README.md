@@ -1,48 +1,116 @@
-# ESP32 Relay Desk
+# Relay Desk
 
-Python desktop controller for multiple ESP32 nodes. The host computer is the master and communicates directly with each ESP32 over local Wi-Fi. Nodes serve HTTP on port 80 and answer UDP discovery on port 4210. BLE and an Uno bridge are outside this implementation.
+A PyQt6 desktop console for ESP32 relay nodes over local Wi-Fi and Bluetooth Low Energy. The computer acts as the master. The included firmware provides the same authenticated JSON RPC interface over HTTP and BLE GATT.
 
-## Install and start
+## Features
 
-1. Install Python 3.10 or newer.
-2. Open a terminal in this folder.
-3. Run python -m venv .venv.
-4. On Windows run .venv\\Scripts\\activate. On macOS/Linux run source .venv/bin/activate.
-5. Run python -m pip install -r requirements.txt.
-6. Run python app.py.
+- Movable, named node cards, animated output toggles and pulsing connection LEDs.
+- UDP and BLE discovery, manual address entry, and independently reconnecting nodes.
+- SQLite storage for node names, zones, relay labels, floor-plan positions and one-shot schedules.
+- OS credential storage through keyring, with session-only fallback when unavailable.
+- Zone-wide OFF operations with per-command results in the schedule journal.
+- Countdown timers and local date/time schedules, cancellable before sending.
+- RSSI, request round-trip latency, and optional measured DC current / estimated DC power plots.
+- A bounded, colour-coded packet console with authentication keys omitted.
 
-Use Discover, select a device, and choose Add / Configure to enter its key. You can enter a device ID and IPv4 address manually. Configure also changes an existing node's address. Remove forgets its registration. Devices are polled automatically every 2.5 seconds. Failed requests disable controls until polling succeeds. Commands use explicit ON/OFF values and feedback from the node.
+## Run the desktop app
 
-Device addresses are saved atomically under ESP32RelayDesk in APPDATA on Windows or your home folder elsewhere. Keys are kept in memory and must be entered each session. Configuration failures appear in a startup dialog.
+Use Python 3.11 or newer. From this desktop directory:
 
-## Flash each node
+    python -m venv .venv
 
-1. Install the Espressif ESP32 board package in Arduino IDE and ArduinoJson version 7 through Library Manager.
-2. Open firmware/RelayNode/RelayNode.ino.
-3. Copy config.example.h to config.h in the same folder.
-4. Enter SSID, password, unique device ID, and a different long random API key for each board.
-5. Select relay output pins in PINS. The default is GPIO 26 and 27 for a classic ESP32. Configure 2, 4 or 8 channels with suitable output GPIOs for your exact board. Avoid flash pins, input-only pins and boot-strapping pins. Set ACTIVE_LOW to your module's polarity.
-6. Select the exact ESP32 board and USB port, then compile and upload.
-7. Connect the computer and nodes to the same trusted Wi-Fi network. Use DHCP reservations for stable IP addresses. Permit outbound HTTP and UDP discovery in the host firewall. If the router blocks broadcast or isolates wireless clients, enter the reserved address manually and enable client-to-client access.
+Activate it on Windows:
 
-Relays start OFF after boot and retain their last state on network loss. A power cycle returns them to OFF. Output initialization cannot guarantee hardware power-up behavior; use suitable pull resistors and relay hardware. GPIO state confirms the commanded output. Contact, fan operation or load current confirmation requires feedback sensors and additional firmware.
+    .venv\Scripts\activate
 
-The API uses HTTP bearer keys over a trusted isolated LAN. It has no TLS. Do not expose it to the Internet. Confirm module logic voltage compatibility and test with loads disconnected. Mains wiring requires appropriately rated enclosure, isolation, protection and qualified installation.
+Or on macOS/Linux:
+
+    source .venv/bin/activate
+
+Then:
+
+    python -m pip install -r requirements.txt
+    python app.py
+
+requirements-tested.txt records the directly used versions tested during preparation. The SQLite file lives in ESP32RelayDesk under APPDATA on Windows or the home directory elsewhere. Set ESP_DESK_DATA to a dedicated directory to override it. A single-instance lock protects schedule execution.
+
+The app imports registrations from the earlier nodes.json format on first use. Wi-Fi addresses migrate. Re-enter keys in Edit node. Firmware must be updated to this version for the new RPC protocol.
+
+## Flash an ESP32
+
+The provided PlatformIO environment targets the classic ESP32 Dev Module. The ESP32 must support BLE for Bluetooth operation. Confirm the exact board and usable GPIOs before uploading.
+
+1. Copy firmware/RelayNode/config.example.h to config.h in the same folder.
+2. Fill in SSID and password. Use a unique DEVICE_ID of 1–20 letters, digits, underscores or hyphens for each node.
+3. Generate a key using python -c "import secrets; print(secrets.token_urlsafe(24))" and paste it into API_KEY.
+4. Select output pins in PINS. Two channels use GPIO 26 and 27 by default. For 4 or 8 channels, extend the array using valid output GPIOs for the board. Avoid boot-strapping, flash and input-only pins. Confirm active-low polarity and 3.3 V logic compatibility.
+5. Install PlatformIO and run from the firmware folder:
+
+       pio run -e esp32dev
+       pio run -e esp32dev --target upload
+
+Arduino IDE is also supported. Open RelayNode.ino, install the Espressif ESP32 board package, ArduinoJson 7.4.2 and NimBLE-Arduino 2.3.6. Select an application partition large enough for Wi-Fi and BLE, such as Huge APP. Set the NimBLE maximum connection count to one for a single-controller deployment. The PlatformIO build specifies this automatically.
+
+The example configuration is excluded from actual credentials. config.h is gitignored. Never commit your filled configuration.
+
+## Connect and arrange nodes
+
+Connect the computer and ESP32s to the same trusted LAN. Reserve each ESP32 IP in the router's DHCP settings. Enable client-to-client traffic. Permit outbound HTTP port 80 and UDP port 4210. Broadcast discovery works on the local subnet; manually enter an IPv4 address across routed subnets.
+
+Click Discover nodes. Discovered devices start in Unassigned and require their key. Select a card title and click Edit selected, or use the card's Edit button. Set its name, zone, transport, address, key and comma-separated relay labels. Relay labels follow the pin-array order.
+
+For BLE, enable the host's Bluetooth adapter and scanning permissions. Select ble and enter the BLE address on Windows/Linux or platform UUID on macOS. Discovery fills these automatically. The board advertises Relay: followed by its device ID. One transport is selected per node. Switch transport in Edit when no request is active.
+
+Drag a card title to rearrange the floor plan. Positions save on release. Click a title to select its telemetry. Use the zone dropdown to filter cards.
+
+## Commands, timers and failures
+
+A switch moves only after the board acknowledges its GPIO state. Offline controls are disabled. An interrupted command has an unknown outcome until a subsequent status poll succeeds.
+
+All relays OFF creates individual OFF jobs for visible online nodes. They are serialized per node; results appear in Timers & schedules. This operation is not electrically simultaneous across nodes.
+
+New timer / schedule creates a one-shot command. Choose a countdown or a local date/time. Schedules require the desktop application to remain running. Pending jobs more than 30 seconds late are marked Missed. A restart marks already-overdue jobs Missed and interrupted sends Unknown. Neither is replayed. An offline node causes its due job to fail. Cancel is available while a job is Pending.
+
+The firmware starts all outputs OFF. An independent FreeRTOS watchdog turns them OFF after FAILSAFE_MS without an authenticated request, default 30 seconds. The watchdog runs separately from HTTP handling. Reconnecting does not restore previous ON outputs. Both Wi-Fi and BLE requests refresh this deadline.
+
+## Telemetry and sensors
+
+RSSI reports Wi-Fi signal in dBm, even when the selected transport is BLE. Latency measures an authenticated RPC round trip, including BLE connection setup when needed. Blank sensor plots indicate unavailable data.
+
+To add a calibrated analog DC current sensor, set CURRENT_ADC_PIN to a suitable ADC1 input, CURRENT_ZERO_MV and CURRENT_MV_PER_AMP to its calibrated characteristics, and FIXED_VOLTAGE to the load voltage. Sensor voltage must stay within the ESP32 ADC input range. The firmware reports current in amperes and estimates power as current times fixed voltage. This measurement path is for DC loads. AC power metering needs appropriate hardware and signal processing.
+
+GPIO feedback cannot prove a mechanical contact switched or a load operates. Add contact/current feedback appropriate to your installation for that requirement. Relay power-up transients also depend on module circuitry and pull resistors.
 
 ## Protocol
 
-GET /status requires Authorization with value Bearer followed by a space and the device key.
+Wi-Fi sends POST /rpc with Authorization set to Bearer followed by a space and the node key. Body:
 
-POST /relay uses the same header and application/json:
-{"device_id":"esp32_01","relay":1,"state":"ON"}
+    {"request_id":"unique-id","device_id":"esp32_01","op":"set","relay":1,"state":true}
 
-Relay numbering starts at 1. Repeating an ON command keeps the output ON. Both endpoints return:
-{"device_id":"esp32_01","ip":"192.168.1.30","mac":"AA:BB:CC:DD:EE:FF","rssi":-55,"relays":[true,false]}
+For status use op=status and omit relay/state. Relays are numbered from 1. Set commands carry absolute states. Response:
 
-A UDP broadcast containing ESP_RELAY_DISCOVER_V1 to port 4210 returns a JSON device_id from each node. Discovery is unauthenticated. The application validates identity through the authenticated status endpoint before enabling controls.
+    {"request_id":"unique-id","device_id":"esp32_01","mac":"AA:BB:CC:DD:EE:FF","ip":"192.168.1.30","rssi":-55,"relays":[true,false],"uptime_ms":50000}
 
-## Verification and deployment
+The application checks request ID, device ID and state types. Errors contain error and request_id when available. Requests are limited to 512 bytes in firmware. BLE uses service 8f4c1000-9b3e-4d8a-a864-1b7c2d6f3900 and read/write characteristic 8f4c1001-9b3e-4d8a-a864-1b7c2d6f3900. Write the same JSON plus a key property with response=True, then read the matching response. The single BLE controller serializes exchanges.
 
-Python syntax was checked during preparation. Physical boards, desktop rendering, network reconnection, relay wiring and firmware compilation still require validation on your target system. Treat this release as an integration candidate. Production acceptance should exercise multiple boards, wrong keys, node reboot, Wi-Fi interruption, repeated commands and application restart with your actual hardware.
+UDP broadcast ESP_RELAY_DISCOVER_V2 to port 4210 returns device_id. Discovery is advisory and does not enable control until an authenticated response validates identity.
 
-PyQt6 licensing must suit your distribution model. Dependencies are version bounded; freeze validated versions for a deployment release.
+## Styling and architecture
+
+widgets.py contains the colour palette, card layout, LED painting and the 180 ms toggle animation. window.py composes the floor plan, graphs, console and schedule controls. dialogs.py handles configuration forms. model.py owns SQLite state and payload validation. network.py runs asyncio and BLE on a dedicated Qt thread, with per-node locks and request deadlines.
+
+Change STYLE in widgets.py to adjust colours and fonts. Plot colours are specified where window.py constructs the four PlotWidgets. Charts retain the latest 180 samples and the console retains 1,000 text blocks. One-second GUI maintenance and 2.5-second network polling keep network work off the GUI thread. A specific 60 FPS guarantee requires profiling on the deployment hardware.
+
+## Testing and deployment
+
+From the desktop directory:
+
+    python -m unittest discover -s tests -v
+
+The tests use an actual local HTTP test server, a mocked BLE client, temporary SQLite databases and offscreen Qt rendering. They check independent commands, authentication rejection, state validation, restart handling and UI behaviour. Physical BLE radio behaviour, Wi-Fi reconnection, relay power-up and sensor calibration require bench testing.
+
+HTTP and application-key BLE access are intended for a trusted local network / controlled radio environment. Transport encryption and BLE bonding are not configured in this build. Use an isolated control network and do not publish the HTTP endpoint to the Internet. An installation that needs authenticated encrypted transport must add and validate TLS or bonded BLE before deployment.
+
+Hardware acceptance should cover board reboot, dropped Wi-Fi, lost BLE connection, stalled desktop, watchdog expiry, wrong keys, repeated relay commands, all configured channels and sensor calibration. Match mains-rated relays, enclosure and protection to your loads and use qualified installation.
+
+Review PyQt6 GPL/commercial licensing before distributing a proprietary application. Keep a validated dependency set for each target operating system.
