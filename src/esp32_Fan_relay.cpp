@@ -1,3 +1,5 @@
+#include <Arduino.h>
+
 const int relay = 26;
 
 void setup() {
@@ -6,13 +8,10 @@ void setup() {
 }
 
 void loop() {
- 
   digitalWrite(relay, LOW);
-  Serial.println("Current Flowing");
-  delay(5000); 
-  
- 
+  Serial.println("Relay on");
+  delay(5000);
   digitalWrite(relay, HIGH);
-  Serial.println("Current not Flowing");
+  Serial.println("Relay off");
   delay(5000);
 }
