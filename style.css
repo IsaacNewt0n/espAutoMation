@@ -1,0 +1,31 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: "Geist", "Segoe UI", sans-serif; background: #10141b; color: #f2f5fa; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+header { background: #171e29; border-bottom: 1px solid #293443; }
+.bar, main { max-width: 1050px; margin: auto; padding-inline: 24px; }
+.bar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.logo { color: #78e0cd; margin-right: 5px; }
+#connection { color: #afbed1; font-size: .875rem; }
+main { padding-top: 50px; padding-bottom: 48px; }
+.heading, .board-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+h1 { margin: 0; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -.045em; }
+h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+p { color: #b6c2d4; line-height: 1.5; }
+form, article { background: #171e29; border: 1px solid #2b3747; border-radius: 15px; padding: 22px; }
+form { max-width: 460px; margin-top: 22px; }
+label { display: block; margin: 18px 0 8px; color: #b6c2d4; }
+.inputs { display: flex; gap: 8px; }
+button, input { font: inherit; border-radius: 8px; padding: 9px 12px; }
+input { width: 100%; min-width: 0; border: 1px solid #44576e; background: #111721; color: #fff; }
+button { border: 1px solid #44576e; background: #222e3e; color: #f2f5fa; cursor: pointer; white-space: nowrap; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid #78e0cd; outline-offset: 3px; }
+.primary { background: #79e0cc; color: #102921; font-weight: 650; border-color: transparent; }
+#devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 16px; }
+.presence { color: #b6c2d4; font-size: .85rem; flex-shrink: 0; }
+.presence.online { color: #79e0cc; }
+.relays { margin-top: 14px; }
+.relay { border-top: 1px solid #293443; padding-top: 12px; margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.relay small { display: block; margin-top: 4px; color: #b6c2d4; }
+@media (max-width: 520px) { .heading { align-items: flex-start; flex-direction: column; } main { padding-top: 30px; } }
